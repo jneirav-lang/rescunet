@@ -14,6 +14,7 @@ class RescueNetApp:
         self.build_ui()
 
     def create_demo_network(self):
+        # Nodos y tiempos sintéticos para probar rutas; no son datos GPS reales.
         network = RoadNetwork()
         nodes = {
             "Base Norte": (100, 100),
@@ -45,6 +46,7 @@ class RescueNetApp:
         return network
 
     def add_demo_entities(self):
+        # Flota y hospitales de ejemplo que permiten probar filtros y asignación.
         self.system.add_unit("AMB-01", "Base Norte", ["BLS", "UCI"], True)
         self.system.add_unit("AMB-02", "Base Central", ["BLS"], True)
         self.system.add_unit("AMB-03", "Base Sur", ["UCI", "Neonatal"], True)
@@ -131,8 +133,10 @@ class RescueNetApp:
                                    "No existe una unidad disponible con ese equipamiento.")
             return
         eta, unit_id, unit = choice
+        # Reutiliza el mismo criterio de ruta mínima para mostrar el camino al usuario.
         _, route = self.network.dijkstra(unit["location"], incident)
 
+        # La demo asigna un paciente; el núcleo también expone asignación de varios.
         hospital = self.system.select_hospital_dp(incident, severity, "UCI")
         if hospital:
             hospital_eta, hospital_route = self.network.dijkstra(incident, hospital["location"])
@@ -168,6 +172,7 @@ class RescueNetApp:
             messagebox.showwarning("Vía no encontrada", "No existe una vía entre los nodos indicados.")
             return
 
+        # El cierre modifica el grafo y obliga a calcular las rutas sobre la red actual.
         self.network.remove_edge(source, target)
         if self.last_dispatch is None:
             self.run_dispatch()

@@ -5,6 +5,8 @@ from time import perf_counter
 
 
 class RoadNetwork:
+    """Grafo vial con listas de adyacencia y pesos expresados en minutos."""
+
     def __init__(self):
         self.adjacency = {}
 
@@ -12,6 +14,7 @@ class RoadNetwork:
         self.adjacency.setdefault(node, [])
 
     def add_edge(self, source, target, weight, bidirectional=True):
+        # Cada vecino guarda el tiempo de viaje usado como peso por Dijkstra.
         self.add_node(source)
         self.add_node(target)
         self.adjacency[source].append((target, weight))
@@ -23,6 +26,7 @@ class RoadNetwork:
         self.adjacency[target] = [(n, w) for n, w in self.adjacency.get(target, []) if n != source]
 
     def bfs(self, start, max_levels=None):
+        # FIFO garantiza visitar primero los nodos a menor número de tramos.
         visited = {start}
         queue = deque([(start, 0)])
         levels = {start: 0}
@@ -40,6 +44,7 @@ class RoadNetwork:
         return order, levels
 
     def dfs(self, start):
+        # La pila explícita evita depender de la profundidad de recursión de Python.
         visited = set()
         order = []
         stack = [start]
@@ -55,6 +60,7 @@ class RoadNetwork:
         return order
 
     def dijkstra(self, start, end=None):
+        # Se ignoran entradas antiguas del heap cuando ya existe una distancia mejor.
         distances = {start: 0}
         previous = {}
         heap = [(0, start)]
@@ -74,6 +80,7 @@ class RoadNetwork:
             return float("inf"), []
         if end is None:
             return distances, previous
+        # Reconstruye el camino desde el destino siguiendo sus predecesores.
         path = []
         node = end
         while node != start:
@@ -85,6 +92,8 @@ class RoadNetwork:
 
 
 class EmergencySystem:
+    """Reglas de despacho y asignación hospitalaria sobre una red vial."""
+
     def __init__(self, network):
         self.network = network
         self.units = []
@@ -110,6 +119,7 @@ class EmergencySystem:
         required = set(required_equipment)
         choices = []
         for unit in self.units:
+            # El filtrado evita despachar unidades ocupadas o sin el equipo pedido.
             if not unit["available"] or not required.issubset(unit["equipment"]):
                 continue
             eta, _ = self.network.dijkstra(unit["location"], incident)
@@ -128,12 +138,13 @@ class EmergencySystem:
         return assignments[0]["hospital"] if assignments else None
 
     def allocate_patients_dp(self, patients):
-        """Minimize triage-weighted travel time while respecting hospital beds."""
+        """Minimiza ETA ponderado por triage respetando camas y especialidades."""
         hospitals = [hospital for hospital in self.hospitals if hospital["uci_beds"] > 0]
         if not patients or not hospitals:
             return []
 
         severity_weight = {"Rojo": 3, "Amarillo": 2, "Verde": 1}
+        # Se calculan las rutas una sola vez antes de explorar estados de asignación.
         travel_times = []
         for patient in patients:
             row = []
@@ -147,6 +158,8 @@ class EmergencySystem:
 
         @lru_cache(maxsize=None)
         def solve(patient_index, remaining_beds):
+            # Estado: paciente actual y camas libres por hospital.
+            # El caso base asigna a todos; cada transición consume una cama.
             if patient_index == len(patients):
                 return 0, ()
 
@@ -162,6 +175,7 @@ class EmergencySystem:
                 following = solve(patient_index + 1, tuple(next_beds))
                 if following is None:
                     continue
+                # El triage rojo pesa más en el costo, por lo que prioriza ETA menores.
                 cost = weight * eta + following[0]
                 assignment = {
                     "patient": patient,
@@ -181,9 +195,12 @@ class EmergencySystem:
 
 
 def benchmark(graph_sizes=(100, 500, 1000), repetitions=3):
+    """Mide el promedio de BFS, DFS y Dijkstra en grafos sintéticos conectados."""
     results = []
     for size in graph_sizes:
         network = RoadNetwork()
+        # Cadena más conexiones cada diez nodos: mantiene el grafo conectado y crece
+        # de forma reproducible para comparar tamaños de entrada.
         for node in range(size):
             network.add_node(node)
             if node:
@@ -197,6 +214,7 @@ def benchmark(graph_sizes=(100, 500, 1000), repetitions=3):
         dfs_times = []
         dijkstra_times = []
         for _ in range(repetitions):
+            # perf_counter ofrece resolución adecuada para mediciones breves.
             t = perf_counter()
             network.bfs(start)
             bfs_times.append((perf_counter() - t) * 1000)
